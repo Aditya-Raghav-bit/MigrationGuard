@@ -24,6 +24,22 @@ const rules: Rule[] = [
     recommendation: "Confirm the table is no longer needed and take a verified backup before applying this change.",
   },
   {
+    id: "drop-schema",
+    severity: "high",
+    title: "Schema deletion",
+    pattern: /\bDROP\s+SCHEMA\b/i,
+    explanation: "Dropping a schema can remove multiple tables, views, and functions at once.",
+    recommendation: "Verify all objects inside the schema are unused and back up affected data beforehand.",
+  },
+  {
+    id: "truncate-table",
+    severity: "high",
+    title: "Table truncation",
+    pattern: /\bTRUNCATE\b/i,
+    explanation: "TRUNCATE immediately deletes all rows and acquires an ACCESS EXCLUSIVE lock.",
+    recommendation: "Confirm all rows should be removed, or use batched DELETE statements on live tables.",
+  },
+  {
     id: "drop-column",
     severity: "high",
     title: "Column deletion",
@@ -48,6 +64,14 @@ const rules: Rule[] = [
     recommendation: "Backfill and verify null values before enforcing the constraint.",
   },
   {
+    id: "volatile-column-default",
+    severity: "medium",
+    title: "Volatile default forces table rewrite",
+    pattern: /\bADD\s+(?:COLUMN\s+)?\S+[\s\S]*?\bDEFAULT\s+(?:random|clock_timestamp|timeofday|gen_random_uuid|uuid_generate_v4)\s*\(/i,
+    explanation: "A volatile DEFAULT expression forces PostgreSQL to rewrite every existing row under an exclusive lock.",
+    recommendation: "Add the column without the default first, set the default, and backfill existing rows in batches.",
+  },
+  {
     id: "unvalidated-constraint",
     severity: "medium",
     title: "Constraint validation during migration",
@@ -63,19 +87,56 @@ const rules: Rule[] = [
     explanation: "A regular index build can block writes to the table for its duration.",
     recommendation: "Use CREATE INDEX CONCURRENTLY when the migration runs against a live table.",
   },
+  {
+    id: "disable-trigger",
+    severity: "low",
+    title: "Trigger disabled during migration",
+    pattern: /\bDISABLE\s+TRIGGER\b/i,
+    explanation: "Disabling triggers can bypass referential checks or audit logic while active.",
+    recommendation: "Ensure triggers are re-enabled in the same migration and verify data consistency afterward.",
+  },
 ];
 
-function maskCommentsAndStrings(sql: string) {
-  return sql.replace(/'(?:''|[^'])*'|"(?:[^"]|"")*"|--[^\r\n]*|\/\*[\s\S]*?\*\//g, (match) =>
-    match.replace(/[^\r\n]/g, " "),
-  );
+/**
+ * Replaces SQL comments, quoted strings/identifiers, and PostgreSQL dollar-quoted
+ * blocks (e.g. $$...$$ or $tag$...$tag$) with spaces while preserving line breaks.
+ * Keeping the exact string length ensures line numbers and evidence offsets match the original SQL.
+ */
+function maskCommentsAndStrings(sql: string): string {
+  const tokenPattern =
+    /'(?:''|[^'])*'|"(?:[^"]|"")*"|--[^\r\n]*|\/\*[\s\S]*?\*\/|\$\$[\s\S]*?\$\$|\$([A-Za-z_][A-Za-z0-9_]*)\$[\s\S]*?\$\1\$/g;
+
+  return sql.replace(tokenPattern, (match) => match.replace(/[^\r\n]/g, " "));
 }
 
-function lineAt(sql: string, index: number) {
+type SqlStatement = {
+  text: string;
+  start: number;
+};
+
+function splitStatements(sanitizedSql: string): SqlStatement[] {
+  const statements: SqlStatement[] = [];
+
+  for (const match of sanitizedSql.matchAll(/[^;]+;?/g)) {
+    const text = match[0];
+    if (text.trim().length === 0) {
+      continue;
+    }
+
+    statements.push({
+      text,
+      start: match.index ?? 0,
+    });
+  }
+
+  return statements;
+}
+
+function lineAt(sql: string, index: number): number {
   return sql.slice(0, index).split("\n").length;
 }
 
-function evidenceAt(sql: string, index: number) {
+function evidenceAt(sql: string, index: number): string {
   const lineStart = index <= 0 ? 0 : sql.lastIndexOf("\n", index - 1) + 1;
   const lineEnd = sql.indexOf("\n", index);
   const rawLine = lineEnd === -1 ? sql.slice(lineStart) : sql.slice(lineStart, lineEnd);
@@ -85,29 +146,26 @@ function evidenceAt(sql: string, index: number) {
 
 export function analyzeMigration(sql: string): MigrationFinding[] {
   const sanitizedSql = maskCommentsAndStrings(sql);
+  const statements = splitStatements(sanitizedSql);
+  const findings: MigrationFinding[] = [];
 
-  return rules
-    .flatMap((rule) => {
-      for (const statement of sanitizedSql.matchAll(/[^;]+;?/g)) {
-        const statementText = statement[0];
-        const statementStart = statement.index ?? 0;
-        const match = rule.pattern.exec(statementText);
-
-        if (match && match.index !== undefined) {
-          const matchIndex = statementStart + match.index;
-          return [{
-            id: rule.id,
-            severity: rule.severity,
-            title: rule.title,
-            evidence: evidenceAt(sql, matchIndex),
-            line: lineAt(sql, matchIndex),
-            explanation: rule.explanation,
-            recommendation: rule.recommendation,
-          }];
-        }
+  for (const statement of statements) {
+    for (const rule of rules) {
+      const match = rule.pattern.exec(statement.text);
+      if (match && match.index !== undefined) {
+        const matchIndex = statement.start + match.index;
+        findings.push({
+          id: rule.id,
+          severity: rule.severity,
+          title: rule.title,
+          evidence: evidenceAt(sql, matchIndex),
+          line: lineAt(sql, matchIndex),
+          explanation: rule.explanation,
+          recommendation: rule.recommendation,
+        });
       }
+    }
+  }
 
-      return [];
-    })
-    .sort((left, right) => left.line - right.line);
+  return findings.sort((left, right) => left.line - right.line);
 }

@@ -168,8 +168,11 @@ export function MigrationEditor() {
           </p>
           {findings && findings.length > 0 ? (
             <ul className="finding-list">
-              {findings.map((finding) => (
-                <li className={`finding finding-${finding.severity}`} key={finding.id}>
+              {findings.map((finding, index) => (
+                <li
+                  className={`finding finding-${finding.severity}`}
+                  key={`${finding.id}-${finding.line}-${index}`}
+                >
                   <div className="finding-heading">
                     <strong>{finding.title}</strong>
                     <span>{finding.severity}</span>

@@ -364,6 +364,10 @@ h1 {
   border-left-color: #b7791f;
 }
 
+.finding-low {
+  border-left-color: var(--accent);
+}
+
 .finding-heading {
   display: flex;
   align-items: baseline;

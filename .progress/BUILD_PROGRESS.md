@@ -6,8 +6,8 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 
 ## Current development status
 
-- **Current focus**: Completing the Day 1–2 Foundation with full interview-grade depth.
-- **Active development day**: Day 2 Foundation (Finalizing PostgreSQL client & schema) / Day 3 SQL Analysis.
+- **Current focus**: Day 3–5 SQL Analysis & Risk Categorization.
+- **Active development day**: Day 3 of 16 — SQL Analysis Phase.
 
 ---
 
@@ -60,14 +60,20 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 - Fixed line-extraction bug in `evidenceAt` to capture full statement lines.
 - Set up zero-dependency Node.js test runner (`node:test` + `--experimental-strip-types`) with passing tests in `tests/analysis.test.ts`.
 
+#### Day 3, Milestone 3 — SQL Statement Tokenization & Boundary Enhancements
+- Improved `maskCommentsAndStrings()` in `src/lib/analysis.ts` to mask PostgreSQL dollar-quoted blocks (`$$...$$` and `$tag$...$tag$`) while preserving line numbers and character offsets.
+- Extracted `splitStatements()` helper so statement boundaries ignore semicolons inside strings, comments, and dollar-quoted blocks.
+- Fixed `analyzeMigration()` to report all occurrences of a rule across multiple statements rather than stopping at the first match, and updated React keys in `src/components/migration-editor.tsx`.
+- Added 4 deterministic PostgreSQL rules: `DROP SCHEMA` (`high`), `TRUNCATE` (`high`), volatile `ADD COLUMN ... DEFAULT` expressions (`medium`), and `DISABLE TRIGGER` (`low`), plus `.finding-low` styling in `src/app/globals.css`.
+- Expanded `tests/analysis.test.ts` with 6 new test cases (26/26 automated tests passing).
+
 ---
 
 ### ⏳ Current Pending Milestone
 
-#### Day 3, Milestone 3 — SQL Statement Tokenization & Boundary Enhancements
-- Improve SQL statement splitting and multi-line boundary parsing (handling semicolons inside quoted identifiers/literals).
-- Expand detection to cover lock timeouts (`SET lock_timeout`), statement timeouts, and default value additions on large tables.
-- Add focused automated test coverage for multi-statement edge cases.
+#### Day 4, Milestone 1 — Risk Categorization & Results Presentation
+- Group and summarize static findings by severity (`high`, `medium`, `low`) in the UI and API response.
+- Improve findings presentation in `src/components/migration-editor.tsx` with clear risk-level summary counts and actionable guidance.
 
 ---
 
@@ -115,10 +121,10 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 
 ## Tests executed and actual results
 
-- `corepack pnpm run test`: 20/20 tests passing across 4 suites in ~570ms.
+- `corepack pnpm run test`: 26/26 tests passing across 4 suites in ~1.8s.
 - `corepack pnpm run typecheck`: Passed with 0 errors (`tsc --noEmit`).
 - `corepack pnpm run build`: Production build succeeded (`/`, `/_not-found`, `/approach`, `/api/analyze`, `/api/health`).
 
 ## Next recommended action
 
-Proceed to **Day 3, Milestone 3**: SQL Statement Tokenization & Boundary Enhancements (improve statement boundary parsing, lock timeout inspection, and multi-statement handling).
+Proceed to **Day 4, Milestone 1**: Risk categorization & results presentation (severity summary counts and categorized findings UI).

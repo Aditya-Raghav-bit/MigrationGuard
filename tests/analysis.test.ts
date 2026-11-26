@@ -158,3 +158,78 @@ test("multiple risky operations in one migration are ordered by line number", ()
   assert.equal(findings[2]?.id, "non-concurrent-index");
   assert.equal(findings[2]?.line, 7);
 });
+
+test("multiple occurrences of the same rule are all reported", () => {
+  const sql = [
+    "DROP TABLE old_sessions;",
+    "DROP TABLE old_tokens;",
+  ].join("\n");
+
+  const findings = analyzeMigration(sql);
+
+  assert.equal(findings.length, 2);
+  assert.equal(findings[0]?.id, "drop-table");
+  assert.equal(findings[0]?.line, 1);
+  assert.equal(findings[1]?.id, "drop-table");
+  assert.equal(findings[1]?.line, 2);
+});
+
+test("semicolons inside string literals do not split statements prematurely", () => {
+  const sql = `
+    ALTER TABLE users
+      ADD CONSTRAINT check_note CHECK (note <> 'foo;bar') NOT VALID;
+  `;
+
+  const findings = analyzeMigration(sql);
+  assert.deepEqual(findings, []);
+});
+
+test("keywords inside PostgreSQL dollar-quoted blocks are ignored", () => {
+  const sql = `
+    INSERT INTO docs (body) VALUES ($$DROP TABLE users; TRUNCATE accounts;$$);
+    INSERT INTO docs (body) VALUES ($tag$ALTER TABLE users DROP COLUMN id;$tag$);
+  `;
+
+  const findings = analyzeMigration(sql);
+  assert.deepEqual(findings, []);
+});
+
+test("TRUNCATE and DROP SCHEMA are flagged with high severity", () => {
+  const sql = [
+    "TRUNCATE TABLE audit_events;",
+    "DROP SCHEMA legacy_reporting CASCADE;",
+  ].join("\n");
+
+  const findings = analyzeMigration(sql);
+
+  assert.equal(findings.length, 2);
+  assert.equal(findings[0]?.id, "truncate-table");
+  assert.equal(findings[0]?.severity, "high");
+  assert.equal(findings[0]?.line, 1);
+  assert.equal(findings[1]?.id, "drop-schema");
+  assert.equal(findings[1]?.severity, "high");
+  assert.equal(findings[1]?.line, 2);
+});
+
+test("volatile column defaults are flagged while constant defaults are safe", () => {
+  const safeSql = "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active';";
+  assert.deepEqual(analyzeMigration(safeSql), []);
+
+  const volatileSql = "ALTER TABLE users ADD COLUMN public_id UUID DEFAULT gen_random_uuid();";
+  const findings = analyzeMigration(volatileSql);
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0]?.id, "volatile-column-default");
+  assert.equal(findings[0]?.severity, "medium");
+  assert.equal(findings[0]?.line, 1);
+});
+
+test("DISABLE TRIGGER is flagged with low severity", () => {
+  const sql = "ALTER TABLE orders DISABLE TRIGGER ALL;";
+  const findings = analyzeMigration(sql);
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0]?.id, "disable-trigger");
+  assert.equal(findings[0]?.severity, "low");
+  assert.equal(findings[0]?.line, 1);
+});

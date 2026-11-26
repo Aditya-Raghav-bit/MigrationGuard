@@ -6,8 +6,8 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 
 ## Current development status
 
-- **Current focus**: Day 3–5 SQL Analysis & Risk Categorization.
-- **Active development day**: Day 3 of 16 — SQL Analysis Phase.
+- **Current focus**: Day 4–5 SQL Analysis Polish & Risk Presentation.
+- **Active development day**: Day 4 of 16 — SQL Analysis Phase.
 
 ---
 
@@ -67,13 +67,19 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 - Added 4 deterministic PostgreSQL rules: `DROP SCHEMA` (`high`), `TRUNCATE` (`high`), volatile `ADD COLUMN ... DEFAULT` expressions (`medium`), and `DISABLE TRIGGER` (`low`), plus `.finding-low` styling in `src/app/globals.css`.
 - Expanded `tests/analysis.test.ts` with 6 new test cases (26/26 automated tests passing).
 
+#### Day 4, Milestone 1 — Risk Categorization & Results Presentation
+- Added `RiskCategory` (`"destructive" | "locking" | "data-integrity"`) and `AnalysisSummary` types plus `summarizeFindings()` helper in `src/lib/analysis.ts`.
+- Updated `POST /api/analyze` (`src/app/api/analyze/route.ts`) to include `summary` counts by severity and category.
+- Updated `src/components/migration-editor.tsx` and `src/app/globals.css` with interactive severity filter chips (`All`, `High`, `Medium`, `Low`), category tags on each finding, severity-colored badges, and a restrained green pass indicator when 0 risks match.
+- Expanded `tests/analysis.test.ts` and `tests/api.test.ts` to verify categories and summary counts (27/27 tests passing).
+
 ---
 
 ### ⏳ Current Pending Milestone
 
-#### Day 4, Milestone 1 — Risk Categorization & Results Presentation
-- Group and summarize static findings by severity (`high`, `medium`, `low`) in the UI and API response.
-- Improve findings presentation in `src/components/migration-editor.tsx` with clear risk-level summary counts and actionable guidance.
+#### Day 4, Milestone 2 — Sample Presets & Input UX Polish
+- Add quick-load migration presets in the editor (e.g. "Safe migration", "Locking index", "Destructive drop") so reviewers and interviewers can test different risk categories in one click.
+- Display a subtle PostgreSQL/API status indicator in the editor or workspace header.
 
 ---
 
@@ -121,10 +127,10 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 
 ## Tests executed and actual results
 
-- `corepack pnpm run test`: 26/26 tests passing across 4 suites in ~1.8s.
+- `corepack pnpm run test`: 27/27 tests passing across 4 suites.
 - `corepack pnpm run typecheck`: Passed with 0 errors (`tsc --noEmit`).
 - `corepack pnpm run build`: Production build succeeded (`/`, `/_not-found`, `/approach`, `/api/analyze`, `/api/health`).
 
 ## Next recommended action
 
-Proceed to **Day 4, Milestone 1**: Risk categorization & results presentation (severity summary counts and categorized findings UI).
+Proceed to **Day 4, Milestone 2**: Sample presets for instant risk demos & workspace status indicator.

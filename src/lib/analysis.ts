@@ -1,13 +1,22 @@
 export type FindingSeverity = "high" | "medium" | "low";
 
+export type RiskCategory = "destructive" | "locking" | "data-integrity";
+
 export type MigrationFinding = {
   id: string;
   severity: FindingSeverity;
+  category: RiskCategory;
   title: string;
   evidence: string;
   line: number;
   explanation: string;
   recommendation: string;
+};
+
+export type AnalysisSummary = {
+  total: number;
+  bySeverity: Record<FindingSeverity, number>;
+  byCategory: Record<RiskCategory, number>;
 };
 
 type Rule = Omit<MigrationFinding, "evidence" | "line"> & {
@@ -18,6 +27,7 @@ const rules: Rule[] = [
   {
     id: "drop-table",
     severity: "high",
+    category: "destructive",
     title: "Table deletion",
     pattern: /\bDROP\s+TABLE\b/i,
     explanation: "Dropping a table removes its data and dependent objects.",
@@ -26,6 +36,7 @@ const rules: Rule[] = [
   {
     id: "drop-schema",
     severity: "high",
+    category: "destructive",
     title: "Schema deletion",
     pattern: /\bDROP\s+SCHEMA\b/i,
     explanation: "Dropping a schema can remove multiple tables, views, and functions at once.",
@@ -34,6 +45,7 @@ const rules: Rule[] = [
   {
     id: "truncate-table",
     severity: "high",
+    category: "destructive",
     title: "Table truncation",
     pattern: /\bTRUNCATE\b/i,
     explanation: "TRUNCATE immediately deletes all rows and acquires an ACCESS EXCLUSIVE lock.",
@@ -42,6 +54,7 @@ const rules: Rule[] = [
   {
     id: "drop-column",
     severity: "high",
+    category: "destructive",
     title: "Column deletion",
     pattern: /\bDROP\s+COLUMN\b/i,
     explanation: "Dropping a column permanently removes the values stored in it.",
@@ -50,6 +63,7 @@ const rules: Rule[] = [
   {
     id: "alter-column-type",
     severity: "high",
+    category: "locking",
     title: "Column type change",
     pattern: /\bALTER\s+(?:TABLE\s+\S+\s+)?ALTER\s+COLUMN\b[\s\S]*?\bTYPE\b/i,
     explanation: "Changing a column type can rewrite a table or fail for existing values.",
@@ -58,6 +72,7 @@ const rules: Rule[] = [
   {
     id: "set-not-null",
     severity: "medium",
+    category: "data-integrity",
     title: "NOT NULL enforcement",
     pattern: /\b(?:ADD\s+COLUMN[\s\S]*?\bNOT\s+NULL\b|ALTER\s+COLUMN[\s\S]*?\bSET\s+NOT\s+NULL\b)/i,
     explanation: "Existing rows must satisfy the new NOT NULL requirement.",
@@ -66,6 +81,7 @@ const rules: Rule[] = [
   {
     id: "volatile-column-default",
     severity: "medium",
+    category: "locking",
     title: "Volatile default forces table rewrite",
     pattern: /\bADD\s+(?:COLUMN\s+)?\S+[\s\S]*?\bDEFAULT\s+(?:random|clock_timestamp|timeofday|gen_random_uuid|uuid_generate_v4)\s*\(/i,
     explanation: "A volatile DEFAULT expression forces PostgreSQL to rewrite every existing row under an exclusive lock.",
@@ -74,6 +90,7 @@ const rules: Rule[] = [
   {
     id: "unvalidated-constraint",
     severity: "medium",
+    category: "locking",
     title: "Constraint validation during migration",
     pattern: /\bADD\s+CONSTRAINT\b(?![\s\S]*\bNOT\s+VALID\b)/i,
     explanation: "A new constraint without NOT VALID may scan existing rows while it is added.",
@@ -82,6 +99,7 @@ const rules: Rule[] = [
   {
     id: "non-concurrent-index",
     severity: "medium",
+    category: "locking",
     title: "Index creation may block writes",
     pattern: /\bCREATE\s+(?:UNIQUE\s+)?INDEX\b(?!\s+CONCURRENTLY\b)/i,
     explanation: "A regular index build can block writes to the table for its duration.",
@@ -90,6 +108,7 @@ const rules: Rule[] = [
   {
     id: "disable-trigger",
     severity: "low",
+    category: "data-integrity",
     title: "Trigger disabled during migration",
     pattern: /\bDISABLE\s+TRIGGER\b/i,
     explanation: "Disabling triggers can bypass referential checks or audit logic while active.",
@@ -157,6 +176,7 @@ export function analyzeMigration(sql: string): MigrationFinding[] {
         findings.push({
           id: rule.id,
           severity: rule.severity,
+          category: rule.category,
           title: rule.title,
           evidence: evidenceAt(sql, matchIndex),
           line: lineAt(sql, matchIndex),
@@ -168,4 +188,30 @@ export function analyzeMigration(sql: string): MigrationFinding[] {
   }
 
   return findings.sort((left, right) => left.line - right.line);
+}
+
+/**
+ * Counts findings by severity and category for reporting and UI filtering.
+ */
+export function summarizeFindings(findings: MigrationFinding[]): AnalysisSummary {
+  const summary: AnalysisSummary = {
+    total: findings.length,
+    bySeverity: {
+      high: 0,
+      medium: 0,
+      low: 0,
+    },
+    byCategory: {
+      destructive: 0,
+      locking: 0,
+      "data-integrity": 0,
+    },
+  };
+
+  for (const finding of findings) {
+    summary.bySeverity[finding.severity] += 1;
+    summary.byCategory[finding.category] += 1;
+  }
+
+  return summary;
 }

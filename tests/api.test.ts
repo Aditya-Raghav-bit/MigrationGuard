@@ -49,6 +49,12 @@ test("POST /api/analyze returns findings for risky SQL", async () => {
   assert.equal(data.count, 1);
   assert.equal(data.findings[0]?.id, "drop-table");
   assert.equal(data.findings[0]?.severity, "high");
+  assert.equal(data.findings[0]?.category, "destructive");
+  assert.deepEqual(data.summary, {
+    total: 1,
+    bySeverity: { high: 1, medium: 0, low: 0 },
+    byCategory: { destructive: 1, locking: 0, "data-integrity": 0 },
+  });
 });
 
 test("POST /api/analyze rejects oversized SQL payloads with 413", async () => {

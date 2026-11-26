@@ -1,7 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import type { MigrationFinding } from "@/lib/analysis";
+import {
+  summarizeFindings,
+  type FindingSeverity,
+  type MigrationFinding,
+  type RiskCategory,
+} from "@/lib/analysis";
+
+type SeverityFilter = "all" | FindingSeverity;
+
+const categoryLabels: Record<RiskCategory, string> = {
+  destructive: "Destructive",
+  locking: "Locking",
+  "data-integrity": "Data integrity",
+};
 
 const sampleMigration = `ALTER TABLE customers
   ADD COLUMN preferred_name TEXT;
@@ -14,21 +27,30 @@ const maximumMigrationLength = 102_400;
 export function MigrationEditor() {
   const [migrationSql, setMigrationSql] = useState(sampleMigration);
   const [findings, setFindings] = useState<MigrationFinding[] | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const remainingCharacters = maximumMigrationLength - migrationSql.length;
   const isMigrationEmpty = migrationSql.trim().length === 0;
+  const summary = findings ? summarizeFindings(findings) : null;
+  const visibleFindings = findings
+    ? severityFilter === "all"
+      ? findings
+      : findings.filter((finding) => finding.severity === severityFilter)
+    : [];
 
   function clearMigration() {
     setMigrationSql("");
     setFindings(null);
+    setSeverityFilter("all");
     setErrorMessage(null);
   }
 
   function restoreSampleMigration() {
     setMigrationSql(sampleMigration);
     setFindings(null);
+    setSeverityFilter("all");
     setErrorMessage(null);
   }
 
@@ -39,6 +61,7 @@ export function MigrationEditor() {
 
     setIsAnalyzing(true);
     setErrorMessage(null);
+    setSeverityFilter("all");
 
     try {
       const response = await fetch("/api/analyze", {
@@ -166,25 +189,77 @@ export function MigrationEditor() {
                   ? "The current rules found no known risk patterns. This is not a production-safety guarantee."
                   : "These are inferred risks from local rules, not observations from a test database."}
           </p>
-          {findings && findings.length > 0 ? (
-            <ul className="finding-list">
-              {findings.map((finding, index) => (
-                <li
-                  className={`finding finding-${finding.severity}`}
-                  key={`${finding.id}-${finding.line}-${index}`}
+
+          {findings && findings.length === 0 && !isAnalyzing && (
+            <div className="status-clear" role="status">
+              Static check passed (0 matched rules). Execution testing is still recommended before production deployment.
+            </div>
+          )}
+
+          {findings && findings.length > 0 && summary ? (
+            <>
+              <div className="severity-summary" role="group" aria-label="Filter findings by severity">
+                <button
+                  type="button"
+                  className="filter-chip"
+                  aria-pressed={severityFilter === "all"}
+                  onClick={() => setSeverityFilter("all")}
                 >
-                  <div className="finding-heading">
-                    <strong>{finding.title}</strong>
-                    <span>{finding.severity}</span>
-                  </div>
-                  <p className="finding-evidence">
-                    Line {finding.line}: <code>{finding.evidence}</code>
-                  </p>
-                  <p>{finding.explanation}</p>
-                  <p className="finding-recommendation">{finding.recommendation}</p>
-                </li>
-              ))}
-            </ul>
+                  All ({summary.total})
+                </button>
+                <button
+                  type="button"
+                  className="filter-chip filter-chip-high"
+                  aria-pressed={severityFilter === "high"}
+                  onClick={() => setSeverityFilter("high")}
+                  disabled={summary.bySeverity.high === 0}
+                >
+                  High ({summary.bySeverity.high})
+                </button>
+                <button
+                  type="button"
+                  className="filter-chip filter-chip-medium"
+                  aria-pressed={severityFilter === "medium"}
+                  onClick={() => setSeverityFilter("medium")}
+                  disabled={summary.bySeverity.medium === 0}
+                >
+                  Medium ({summary.bySeverity.medium})
+                </button>
+                <button
+                  type="button"
+                  className="filter-chip filter-chip-low"
+                  aria-pressed={severityFilter === "low"}
+                  onClick={() => setSeverityFilter("low")}
+                  disabled={summary.bySeverity.low === 0}
+                >
+                  Low ({summary.bySeverity.low})
+                </button>
+              </div>
+
+              <ul className="finding-list">
+                {visibleFindings.map((finding, index) => (
+                  <li
+                    className={`finding finding-${finding.severity}`}
+                    key={`${finding.id}-${finding.line}-${index}`}
+                  >
+                    <div className="finding-heading">
+                      <strong>{finding.title}</strong>
+                      <div className="finding-meta">
+                        <span className="category-tag">{categoryLabels[finding.category]}</span>
+                        <span className={`severity-badge severity-badge-${finding.severity}`}>
+                          {finding.severity}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="finding-evidence">
+                      Line {finding.line}: <code>{finding.evidence}</code>
+                    </p>
+                    <p>{finding.explanation}</p>
+                    <p className="finding-recommendation">{finding.recommendation}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
           ) : (
             <dl>
               <div>

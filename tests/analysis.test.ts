@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeMigration } from "../src/lib/analysis.ts";
+import { analyzeMigration, summarizeFindings } from "../src/lib/analysis.ts";
 
 test("empty or whitespace SQL returns no findings", () => {
   assert.deepEqual(analyzeMigration(""), []);
@@ -231,5 +231,28 @@ test("DISABLE TRIGGER is flagged with low severity", () => {
   assert.equal(findings.length, 1);
   assert.equal(findings[0]?.id, "disable-trigger");
   assert.equal(findings[0]?.severity, "low");
+  assert.equal(findings[0]?.category, "data-integrity");
   assert.equal(findings[0]?.line, 1);
+});
+
+test("summarizeFindings counts findings by severity and category", () => {
+  const emptySummary = summarizeFindings([]);
+  assert.deepEqual(emptySummary, {
+    total: 0,
+    bySeverity: { high: 0, medium: 0, low: 0 },
+    byCategory: { destructive: 0, locking: 0, "data-integrity": 0 },
+  });
+
+  const sql = [
+    "DROP TABLE old_users;",
+    "CREATE INDEX idx_orders_user ON orders (user_id);",
+    "ALTER TABLE orders DISABLE TRIGGER ALL;",
+  ].join("\n");
+
+  const findings = analyzeMigration(sql);
+  const summary = summarizeFindings(findings);
+
+  assert.equal(summary.total, 3);
+  assert.deepEqual(summary.bySeverity, { high: 1, medium: 1, low: 1 });
+  assert.deepEqual(summary.byCategory, { destructive: 1, locking: 1, "data-integrity": 1 });
 });

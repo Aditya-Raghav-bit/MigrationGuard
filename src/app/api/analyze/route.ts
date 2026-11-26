@@ -1,4 +1,4 @@
-import { analyzeMigration } from "../../../lib/analysis.ts";
+import { analyzeMigration, summarizeFindings } from "../../../lib/analysis.ts";
 import { getServerConfig } from "../../../lib/config.ts";
 
 export async function POST(request: Request) {
@@ -36,10 +36,12 @@ export async function POST(request: Request) {
     }
 
     const findings = analyzeMigration(sql);
+    const summary = summarizeFindings(findings);
 
     return Response.json({
       findings,
       count: findings.length,
+      summary,
       analyzedAt: new Date().toISOString(),
     });
   } catch (error) {

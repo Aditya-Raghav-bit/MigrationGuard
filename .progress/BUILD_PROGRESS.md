@@ -73,13 +73,18 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 - Updated `src/components/migration-editor.tsx` and `src/app/globals.css` with interactive severity filter chips (`All`, `High`, `Medium`, `Low`), category tags on each finding, severity-colored badges, and a restrained green pass indicator when 0 risks match.
 - Expanded `tests/analysis.test.ts` and `tests/api.test.ts` to verify categories and summary counts (27/27 tests passing).
 
+#### Day 4, Milestone 2 — Sample Presets & Workspace Health Status
+- Extracted migration presets into `src/lib/presets.ts` (`Safe addition`, `Locking risks`, `Destructive & integrity`) for one-click review and interview demonstrations.
+- Added a subtle live system health indicator in `src/components/migration-editor.tsx` querying `GET /api/health` on mount with `AbortController` cleanup, reporting API readiness and PostgreSQL connection state without blocking static analysis.
+- Added preset bar styling and responsive status alignment in `src/app/globals.css`.
+- Added unit tests in `tests/presets.test.ts` verifying every preset's size and expected risk output (31/31 tests passing).
+
 ---
 
 ### ⏳ Current Pending Milestone
 
-#### Day 4, Milestone 2 — Sample Presets & Input UX Polish
-- Add quick-load migration presets in the editor (e.g. "Safe migration", "Locking index", "Destructive drop") so reviewers and interviewers can test different risk categories in one click.
-- Display a subtle PostgreSQL/API status indicator in the editor or workspace header.
+#### Day 6, Milestone 1 — Isolated PostgreSQL Runner Foundation (Docker Sandbox)
+- Build `src/lib/execution/` module to validate Docker availability, spin up a disposable PostgreSQL container (`postgres:16-alpine`), enforce strict execution timeouts (`MIGRATION_TIMEOUT_MS`), capture actual SQL execution errors/timings, and guarantee container cleanup.
 
 ---
 
@@ -119,18 +124,20 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 | `src/lib/db.ts` | PostgreSQL connection pool, queries, and safe health probing. |
 | `src/db/schema.sql` | Application database schema for storing migration analysis history. |
 | `src/lib/config.ts` | Type-safe runtime environment configuration and safety checks. |
+| `src/lib/presets.ts` | Curated sample SQL migration presets for one-click testing. |
 | `src/lib/analysis.ts` | Deterministic migration risk rules, evidence extraction, and finding types. |
 | `tests/analysis.test.ts` | Automated unit test suite verifying deterministic SQL risk analysis. |
+| `tests/presets.test.ts` | Automated tests verifying sample migration presets and risk outputs. |
 | `tests/config.test.ts` | Automated tests for environment variable parsing and production URL checks. |
 | `tests/api.test.ts` | Automated integration tests for `/api/health` and `/api/analyze` routes. |
 | `tests/db.test.ts` | Automated tests for database health check and offline resilience. |
 
 ## Tests executed and actual results
 
-- `corepack pnpm run test`: 27/27 tests passing across 4 suites.
+- `corepack pnpm run test`: 31/31 tests passing across 5 suites.
 - `corepack pnpm run typecheck`: Passed with 0 errors (`tsc --noEmit`).
 - `corepack pnpm run build`: Production build succeeded (`/`, `/_not-found`, `/approach`, `/api/analyze`, `/api/health`).
 
 ## Next recommended action
 
-Proceed to **Day 4, Milestone 2**: Sample presets for instant risk demos & workspace status indicator.
+Proceed to **Day 6, Milestone 1**: Isolated PostgreSQL Runner Foundation (Docker availability probe, container execution wrapper with timeouts and cleanup).

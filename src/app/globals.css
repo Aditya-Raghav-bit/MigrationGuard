@@ -171,9 +171,18 @@ h1 {
   line-height: 1.6;
 }
 
+.status-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.system-status,
 .draft-status {
   flex: 0 0 auto;
-  margin-top: 0.25rem;
+  margin: 0;
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--line-strong);
   color: var(--muted-ink);
@@ -181,6 +190,16 @@ h1 {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.system-status-ready {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+
+.system-status-error {
+  border-color: #b42318;
+  color: #b42318;
 }
 
 .editor-grid {
@@ -206,6 +225,44 @@ h1 {
 
 .panel-toolbar {
   border-bottom: 1px solid var(--line);
+}
+
+.preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: #f9f7f2;
+}
+
+.preset-label {
+  color: var(--muted-ink);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.preset-button {
+  padding: 0.28rem 0.55rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--muted-ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.preset-button:hover:not(:disabled) {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.preset-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .panel-toolbar label {
@@ -488,8 +545,8 @@ h1 {
     display: block;
   }
 
-  .draft-status {
-    display: inline-block;
+  .status-group {
+    justify-content: flex-start;
     margin-top: 1rem;
   }
 

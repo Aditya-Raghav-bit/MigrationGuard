@@ -1,14 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   summarizeFindings,
   type FindingSeverity,
   type MigrationFinding,
   type RiskCategory,
 } from "@/lib/analysis";
+import { defaultPreset, migrationPresets, type MigrationPreset } from "@/lib/presets";
 
 type SeverityFilter = "all" | FindingSeverity;
+
+type SystemHealthState =
+  | { status: "checking" }
+  | { status: "ready"; dbConnected: boolean }
+  | { status: "error" };
 
 const categoryLabels: Record<RiskCategory, string> = {
   destructive: "Destructive",
@@ -16,20 +22,42 @@ const categoryLabels: Record<RiskCategory, string> = {
   "data-integrity": "Data integrity",
 };
 
-const sampleMigration = `ALTER TABLE customers
-  ADD COLUMN preferred_name TEXT;
-
-CREATE INDEX CONCURRENTLY customers_preferred_name_idx
-  ON customers (preferred_name);`;
-
 const maximumMigrationLength = 102_400;
 
 export function MigrationEditor() {
-  const [migrationSql, setMigrationSql] = useState(sampleMigration);
+  const [migrationSql, setMigrationSql] = useState(defaultPreset.sql);
+  const [activePresetId, setActivePresetId] = useState<string | null>(defaultPreset.id);
   const [findings, setFindings] = useState<MigrationFinding[] | null>(null);
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [systemHealth, setSystemHealth] = useState<SystemHealthState>({ status: "checking" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function checkHealth() {
+      try {
+        const response = await fetch("/api/health", { signal: controller.signal });
+        if (!response.ok) {
+          setSystemHealth({ status: "error" });
+          return;
+        }
+        const data = (await response.json()) as { database?: { connected?: boolean } };
+        setSystemHealth({
+          status: "ready",
+          dbConnected: Boolean(data.database?.connected),
+        });
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") {
+          setSystemHealth({ status: "error" });
+        }
+      }
+    }
+
+    void checkHealth();
+    return () => controller.abort();
+  }, []);
 
   const remainingCharacters = maximumMigrationLength - migrationSql.length;
   const isMigrationEmpty = migrationSql.trim().length === 0;
@@ -42,13 +70,15 @@ export function MigrationEditor() {
 
   function clearMigration() {
     setMigrationSql("");
+    setActivePresetId(null);
     setFindings(null);
     setSeverityFilter("all");
     setErrorMessage(null);
   }
 
-  function restoreSampleMigration() {
-    setMigrationSql(sampleMigration);
+  function applyPreset(preset: MigrationPreset) {
+    setMigrationSql(preset.sql);
+    setActivePresetId(preset.id);
     setFindings(null);
     setSeverityFilter("all");
     setErrorMessage(null);
@@ -87,6 +117,16 @@ export function MigrationEditor() {
     }
   }
 
+  function renderHealthText() {
+    if (systemHealth.status === "checking") {
+      return "API: checking";
+    }
+    if (systemHealth.status === "error") {
+      return "API: unreachable";
+    }
+    return systemHealth.dbConnected ? "API ready · DB connected" : "API ready · DB offline";
+  }
+
   return (
     <section className="editor-shell" aria-labelledby="migration-editor-title">
       <div className="editor-heading">
@@ -98,9 +138,18 @@ export function MigrationEditor() {
             execution evidence, and AI guidance clearly separated.
           </p>
         </div>
-        <p className="draft-status" aria-live="polite">
-          {isMigrationEmpty ? "Empty draft" : isAnalyzing ? "Analyzing..." : "Unsaved draft"}
-        </p>
+        <div className="status-group">
+          <p
+            className={`system-status system-status-${systemHealth.status}`}
+            aria-live="polite"
+            title="Backend API and PostgreSQL application database status"
+          >
+            {renderHealthText()}
+          </p>
+          <p className="draft-status" aria-live="polite">
+            {isMigrationEmpty ? "Empty draft" : isAnalyzing ? "Analyzing..." : "Unsaved draft"}
+          </p>
+        </div>
       </div>
 
       <div className="editor-grid">
@@ -110,12 +159,30 @@ export function MigrationEditor() {
             <span className="language-tag">PostgreSQL</span>
           </div>
 
+          <div className="preset-bar" role="group" aria-label="Load sample migration presets">
+            <span className="preset-label">Samples:</span>
+            {migrationPresets.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="preset-button"
+                aria-pressed={activePresetId === preset.id}
+                onClick={() => applyPreset(preset)}
+                disabled={isAnalyzing}
+                title={preset.description}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
           <textarea
             id="migration-sql"
             className="sql-input"
             value={migrationSql}
             onChange={(event) => {
               setMigrationSql(event.target.value);
+              setActivePresetId(null);
               if (errorMessage) setErrorMessage(null);
             }}
             maxLength={maximumMigrationLength}
@@ -145,7 +212,7 @@ export function MigrationEditor() {
             <button
               className="button button-secondary"
               type="button"
-              onClick={restoreSampleMigration}
+              onClick={() => applyPreset(defaultPreset)}
               disabled={isAnalyzing}
             >
               Restore sample

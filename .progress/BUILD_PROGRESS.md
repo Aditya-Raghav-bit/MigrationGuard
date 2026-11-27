@@ -6,8 +6,8 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 
 ## Current development status
 
-- **Current focus**: Day 4–5 SQL Analysis Polish & Risk Presentation.
-- **Active development day**: Day 4 of 16 — SQL Analysis Phase.
+- **Current focus**: Day 6–8 Isolated PostgreSQL Testing (Docker Sandbox).
+- **Active development day**: Day 6 of 16 — PostgreSQL Testing Phase.
 
 ---
 
@@ -79,12 +79,19 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 - Added preset bar styling and responsive status alignment in `src/app/globals.css`.
 - Added unit tests in `tests/presets.test.ts` verifying every preset's size and expected risk output (31/31 tests passing).
 
+#### Day 6, Milestone 1 — Isolated PostgreSQL Runner Foundation (Docker Sandbox)
+- Created `src/lib/execution/baseline.ts` with a realistic sample schema (`users`, `customers`, `orders`, `legacy_sessions`, `audit_events`) and seed rows for disposable test runs.
+- Created `src/lib/execution/docker-runner.ts` implementing `checkDockerAvailability()` and `runMigrationInSandbox()` using `execFile`/`spawn` argument arrays (zero shell interpolation), `--network none` isolation, `--memory 256m` / `--cpus 1` limits, execution timeouts, and guaranteed `finally` container cleanup (`docker rm -f`).
+- Created `POST /api/execute` (`src/app/api/execute/route.ts`) with JSON validation, payload size protection (`413`), and clean `503` reporting when Docker is unavailable.
+- Added comprehensive unit & endpoint tests in `tests/execution.test.ts` (39/39 tests passing).
+
 ---
 
 ### ⏳ Current Pending Milestone
 
-#### Day 6, Milestone 1 — Isolated PostgreSQL Runner Foundation (Docker Sandbox)
-- Build `src/lib/execution/` module to validate Docker availability, spin up a disposable PostgreSQL container (`postgres:16-alpine`), enforce strict execution timeouts (`MIGRATION_TIMEOUT_MS`), capture actual SQL execution errors/timings, and guarantee container cleanup.
+#### Day 6, Milestone 2 — Connect Isolated Execution UI & Health Reporting
+- Expose Docker availability in `GET /api/health` and the workspace status bar.
+- Add a **"Test in Docker"** action and a clearly separated **Execution Observations** panel in `src/components/migration-editor.tsx` (distinct from static findings, showing measured duration, baseline status, PostgreSQL errors, or an honest Docker-unavailable notice).
 
 ---
 
@@ -124,9 +131,12 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 | `src/lib/db.ts` | PostgreSQL connection pool, queries, and safe health probing. |
 | `src/db/schema.sql` | Application database schema for storing migration analysis history. |
 | `src/lib/config.ts` | Type-safe runtime environment configuration and safety checks. |
+| `src/lib/execution/baseline.ts` | Sample baseline schema and seed rows for disposable PostgreSQL tests. |
+| `src/lib/execution/docker-runner.ts` | Isolated Docker PostgreSQL runner with timeouts, network isolation, and cleanup. |
 | `src/lib/presets.ts` | Curated sample SQL migration presets for one-click testing. |
 | `src/lib/analysis.ts` | Deterministic migration risk rules, evidence extraction, and finding types. |
 | `tests/analysis.test.ts` | Automated unit test suite verifying deterministic SQL risk analysis. |
+| `tests/execution.test.ts` | Automated tests for Docker sandbox runner, timeouts, cleanup, and `/api/execute`. |
 | `tests/presets.test.ts` | Automated tests verifying sample migration presets and risk outputs. |
 | `tests/config.test.ts` | Automated tests for environment variable parsing and production URL checks. |
 | `tests/api.test.ts` | Automated integration tests for `/api/health` and `/api/analyze` routes. |
@@ -134,10 +144,10 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 
 ## Tests executed and actual results
 
-- `corepack pnpm run test`: 31/31 tests passing across 5 suites.
+- `corepack pnpm run test`: 39/39 tests passing across 6 suites.
 - `corepack pnpm run typecheck`: Passed with 0 errors (`tsc --noEmit`).
-- `corepack pnpm run build`: Production build succeeded (`/`, `/_not-found`, `/approach`, `/api/analyze`, `/api/health`).
+- `corepack pnpm run build`: Production build succeeded (`/`, `/_not-found`, `/approach`, `/api/analyze`, `/api/execute`, `/api/health`).
 
 ## Next recommended action
 
-Proceed to **Day 6, Milestone 1**: Isolated PostgreSQL Runner Foundation (Docker availability probe, container execution wrapper with timeouts and cleanup).
+Proceed to **Day 6, Milestone 2**: Connect Isolated Execution UI & Docker availability status to the migration workspace.

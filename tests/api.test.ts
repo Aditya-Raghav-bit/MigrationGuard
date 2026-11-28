@@ -13,6 +13,9 @@ test("GET /api/health returns 200 and healthy status", async () => {
   assert.equal(typeof data.timestamp, "string");
   assert.equal(typeof data.database, "object");
   assert.equal(typeof data.database.connected, "boolean");
+  assert.equal(typeof data.docker, "object");
+  assert.equal(typeof data.docker.available, "boolean");
+  assert.equal(typeof data.docker.message, "string");
 });
 
 test("POST /api/analyze validates JSON payload", async () => {

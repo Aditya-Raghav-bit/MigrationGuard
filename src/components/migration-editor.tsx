@@ -7,13 +7,14 @@ import {
   type MigrationFinding,
   type RiskCategory,
 } from "@/lib/analysis";
+import type { ExecutionObservation } from "@/lib/execution/docker-runner";
 import { defaultPreset, migrationPresets, type MigrationPreset } from "@/lib/presets";
 
 type SeverityFilter = "all" | FindingSeverity;
 
 type SystemHealthState =
   | { status: "checking" }
-  | { status: "ready"; dbConnected: boolean }
+  | { status: "ready"; dbConnected: boolean; dockerAvailable: boolean }
   | { status: "error" };
 
 const categoryLabels: Record<RiskCategory, string> = {
@@ -28,8 +29,10 @@ export function MigrationEditor() {
   const [migrationSql, setMigrationSql] = useState(defaultPreset.sql);
   const [activePresetId, setActivePresetId] = useState<string | null>(defaultPreset.id);
   const [findings, setFindings] = useState<MigrationFinding[] | null>(null);
+  const [observation, setObservation] = useState<ExecutionObservation | null>(null);
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isExecuting, setIsExecuting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [systemHealth, setSystemHealth] = useState<SystemHealthState>({ status: "checking" });
 
@@ -43,10 +46,14 @@ export function MigrationEditor() {
           setSystemHealth({ status: "error" });
           return;
         }
-        const data = (await response.json()) as { database?: { connected?: boolean } };
+        const data = (await response.json()) as {
+          database?: { connected?: boolean };
+          docker?: { available?: boolean };
+        };
         setSystemHealth({
           status: "ready",
           dbConnected: Boolean(data.database?.connected),
+          dockerAvailable: Boolean(data.docker?.available),
         });
       } catch (error) {
         if ((error as Error).name !== "AbortError") {
@@ -61,6 +68,7 @@ export function MigrationEditor() {
 
   const remainingCharacters = maximumMigrationLength - migrationSql.length;
   const isMigrationEmpty = migrationSql.trim().length === 0;
+  const isBusy = isAnalyzing || isExecuting;
   const summary = findings ? summarizeFindings(findings) : null;
   const visibleFindings = findings
     ? severityFilter === "all"
@@ -72,6 +80,7 @@ export function MigrationEditor() {
     setMigrationSql("");
     setActivePresetId(null);
     setFindings(null);
+    setObservation(null);
     setSeverityFilter("all");
     setErrorMessage(null);
   }
@@ -80,12 +89,13 @@ export function MigrationEditor() {
     setMigrationSql(preset.sql);
     setActivePresetId(preset.id);
     setFindings(null);
+    setObservation(null);
     setSeverityFilter("all");
     setErrorMessage(null);
   }
 
   async function runAnalysis() {
-    if (isMigrationEmpty || isAnalyzing) {
+    if (isMigrationEmpty || isBusy) {
       return;
     }
 
@@ -117,6 +127,43 @@ export function MigrationEditor() {
     }
   }
 
+  async function runSandboxTest() {
+    if (isMigrationEmpty || isBusy) {
+      return;
+    }
+
+    setIsExecuting(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch("/api/execute", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ sql: migrationSql }),
+      });
+
+      const data = (await response.json()) as {
+        error?: string;
+        observation?: ExecutionObservation;
+      };
+
+      if (data.observation) {
+        setObservation(data.observation);
+        return;
+      }
+
+      if (!response.ok) {
+        setErrorMessage(data.error || `Execution endpoint returned error status ${response.status}`);
+      }
+    } catch {
+      setErrorMessage("Network error: Could not reach the sandbox execution endpoint.");
+    } finally {
+      setIsExecuting(false);
+    }
+  }
+
   function renderHealthText() {
     if (systemHealth.status === "checking") {
       return "API: checking";
@@ -124,7 +171,9 @@ export function MigrationEditor() {
     if (systemHealth.status === "error") {
       return "API: unreachable";
     }
-    return systemHealth.dbConnected ? "API ready · DB connected" : "API ready · DB offline";
+    const dbPart = systemHealth.dbConnected ? "DB connected" : "DB offline";
+    const dockerPart = systemHealth.dockerAvailable ? "Docker ready" : "Docker offline";
+    return `API ready · ${dbPart} · ${dockerPart}`;
   }
 
   return (
@@ -142,12 +191,18 @@ export function MigrationEditor() {
           <p
             className={`system-status system-status-${systemHealth.status}`}
             aria-live="polite"
-            title="Backend API and PostgreSQL application database status"
+            title="Backend API, PostgreSQL database, and Docker sandbox status"
           >
             {renderHealthText()}
           </p>
           <p className="draft-status" aria-live="polite">
-            {isMigrationEmpty ? "Empty draft" : isAnalyzing ? "Analyzing..." : "Unsaved draft"}
+            {isMigrationEmpty
+              ? "Empty draft"
+              : isAnalyzing
+                ? "Analyzing..."
+                : isExecuting
+                  ? "Testing in Docker..."
+                  : "Unsaved draft"}
           </p>
         </div>
       </div>
@@ -168,7 +223,7 @@ export function MigrationEditor() {
                 className="preset-button"
                 aria-pressed={activePresetId === preset.id}
                 onClick={() => applyPreset(preset)}
-                disabled={isAnalyzing}
+                disabled={isBusy}
                 title={preset.description}
               >
                 {preset.label}
@@ -189,7 +244,7 @@ export function MigrationEditor() {
             spellCheck="false"
             aria-describedby="migration-help migration-count"
             placeholder="ALTER TABLE ..."
-            disabled={isAnalyzing}
+            disabled={isBusy}
           />
 
           {errorMessage && (
@@ -213,7 +268,7 @@ export function MigrationEditor() {
               className="button button-secondary"
               type="button"
               onClick={() => applyPreset(defaultPreset)}
-              disabled={isAnalyzing}
+              disabled={isBusy}
             >
               Restore sample
             </button>
@@ -221,15 +276,23 @@ export function MigrationEditor() {
               className="button button-secondary"
               type="button"
               onClick={clearMigration}
-              disabled={isMigrationEmpty || isAnalyzing}
+              disabled={isMigrationEmpty || isBusy}
             >
               Clear draft
+            </button>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={runSandboxTest}
+              disabled={isMigrationEmpty || isBusy}
+            >
+              {isExecuting ? "Testing in Docker..." : "Test in Docker"}
             </button>
             <button
               className="button button-primary"
               type="button"
               onClick={runAnalysis}
-              disabled={isMigrationEmpty || isAnalyzing}
+              disabled={isMigrationEmpty || isBusy}
             >
               {isAnalyzing ? "Analyzing migration..." : "Analyze migration"}
             </button>
@@ -335,7 +398,7 @@ export function MigrationEditor() {
               </div>
               <div>
                 <dt>Test observations</dt>
-                <dd>Future Docker tests will report measured facts only.</dd>
+                <dd>Docker tests report measured facts only.</dd>
               </div>
               <div>
                 <dt>AI guidance</dt>
@@ -343,6 +406,69 @@ export function MigrationEditor() {
               </div>
             </dl>
           )}
+
+          <div className="observation-section" aria-labelledby="execution-observation-title">
+            <p className="eyebrow">Execution observations</p>
+            <h3 id="execution-observation-title" className="observation-title">
+              {isExecuting
+                ? "Running in isolated container..."
+                : observation === null
+                  ? "Not executed yet"
+                  : observation.status === "passed"
+                    ? "Executed successfully"
+                    : observation.status === "docker-unavailable"
+                      ? "Docker unavailable"
+                      : observation.status === "timeout"
+                        ? "Execution timed out"
+                        : "Execution failed"}
+            </h3>
+
+            {observation === null && !isExecuting && (
+              <p className="observation-note">
+                Run &ldquo;Test in Docker&rdquo; to execute this SQL against a disposable{" "}
+                <code>postgres:16-alpine</code> container with no network access.
+              </p>
+            )}
+
+            {observation && !isExecuting && (
+              <div className={`observation-card observation-${observation.status}`}>
+                <div className="observation-facts">
+                  <span>
+                    Duration:{" "}
+                    <strong>
+                      {observation.durationMs !== null ? `${observation.durationMs}ms` : "Not measured"}
+                    </strong>
+                  </span>
+                  <span>
+                    Baseline: <strong>{observation.baselineApplied ? "Applied" : "Not applied"}</strong>
+                  </span>
+                  <span>
+                    Cleanup: <strong>{observation.containerCleanedUp ? "Removed" : "Pending"}</strong>
+                  </span>
+                </div>
+
+                {observation.error && (
+                  <p className="observation-error">
+                    <code>{observation.error}</code>
+                  </p>
+                )}
+
+                {observation.notices.length > 0 && (
+                  <p className="observation-notices">
+                    Output: <code>{observation.notices.join(" · ")}</code>
+                  </p>
+                )}
+
+                <p className="observation-disclaimer">
+                  {observation.status === "passed"
+                    ? "Succeeded against sample baseline schema only. Not a production-safety guarantee."
+                    : observation.status === "docker-unavailable"
+                      ? "Static analysis remains fully functional without Docker."
+                      : "Measured failure from disposable container execution."}
+                </p>
+              </div>
+            )}
+          </div>
         </aside>
       </div>
     </section>

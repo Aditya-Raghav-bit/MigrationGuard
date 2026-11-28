@@ -539,6 +539,78 @@ h1 {
   border-top: 1px solid var(--line);
 }
 
+.observation-section {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line-strong);
+}
+
+.observation-title {
+  margin: 0 0 0.55rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+.observation-note,
+.observation-disclaimer {
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.observation-card {
+  padding: 0.85rem;
+  border-left: 3px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.observation-passed {
+  border-left-color: #166534;
+}
+
+.observation-failed,
+.observation-timeout {
+  border-left-color: #b42318;
+}
+
+.observation-docker-unavailable,
+.observation-invalid-input {
+  border-left-color: #b7791f;
+}
+
+.observation-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+  color: var(--muted-ink);
+  font-size: 0.74rem;
+}
+
+.observation-facts strong {
+  color: var(--ink);
+}
+
+.observation-error,
+.observation-notices {
+  margin: 0.5rem 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.observation-error code {
+  color: #b42318;
+  font-family: "Courier New", Courier, monospace;
+}
+
+.observation-notices code {
+  color: var(--ink);
+  font-family: "Courier New", Courier, monospace;
+}
+
 @media (max-width: 760px) {
   .editor-heading,
   .editor-grid {

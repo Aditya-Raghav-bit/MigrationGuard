@@ -85,13 +85,21 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 - Created `POST /api/execute` (`src/app/api/execute/route.ts`) with JSON validation, payload size protection (`413`), and clean `503` reporting when Docker is unavailable.
 - Added comprehensive unit & endpoint tests in `tests/execution.test.ts` (39/39 tests passing).
 
+#### Day 6, Milestone 2 — Connect Isolated Execution UI & Health Reporting
+- Updated `GET /api/health` (`src/app/api/health/route.ts`) to check `checkDockerAvailability()` in parallel with `checkDatabaseHealth()`.
+- Updated `tests/api.test.ts` to assert `docker.available` and `docker.message` in `/api/health`.
+- Updated `src/components/migration-editor.tsx` and `src/app/globals.css` with:
+  - Live `Docker ready` / `Docker offline` status in the workspace header.
+  - **"Test in Docker"** action button wired to `POST /api/execute`.
+  - Clearly separated **Execution Observations** panel displaying measured duration, baseline status, cleanup verification, PostgreSQL stderr errors, or honest Docker-unavailable notice without fabricating metrics.
+
 ---
 
 ### ⏳ Current Pending Milestone
 
-#### Day 6, Milestone 2 — Connect Isolated Execution UI & Health Reporting
-- Expose Docker availability in `GET /api/health` and the workspace status bar.
-- Add a **"Test in Docker"** action and a clearly separated **Execution Observations** panel in `src/components/migration-editor.tsx` (distinct from static findings, showing measured duration, baseline status, PostgreSQL errors, or an honest Docker-unavailable notice).
+#### Day 9, Milestone 1 — Evidence-Based Safety Reports
+- Build `src/lib/reports/` to combine static analysis findings, summary counts, and optional execution observations into a structured, exportable safety report (clearly labeling inferred rules vs. measured execution facts).
+- Add report export/copy view in the UI.
 
 ---
 
@@ -150,4 +158,4 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 
 ## Next recommended action
 
-Proceed to **Day 6, Milestone 2**: Connect Isolated Execution UI & Docker availability status to the migration workspace.
+Proceed to **Day 9, Milestone 1**: Evidence-Based Safety Reports (`src/lib/reports/` combining static findings and execution observations with explicit evidence labels).

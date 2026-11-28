@@ -611,6 +611,19 @@ h1 {
   font-family: "Courier New", Courier, monospace;
 }
 
+.report-section {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line-strong);
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
 @media (max-width: 760px) {
   .editor-heading,
   .editor-grid {

@@ -93,13 +93,18 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
   - **"Test in Docker"** action button wired to `POST /api/execute`.
   - Clearly separated **Execution Observations** panel displaying measured duration, baseline status, cleanup verification, PostgreSQL stderr errors, or honest Docker-unavailable notice without fabricating metrics.
 
+#### Day 9, Milestone 1 — Evidence-Based Safety Reports
+- Created `src/lib/reports/report-builder.ts` with `buildSafetyReport()` and `formatReportAsMarkdown()`, strictly separating `inferred-static-rules` from `measured-docker-sandbox` facts and deduplicating `recommendedActions`.
+- Added an exportable **Safety Report** section in `src/components/migration-editor.tsx` and `src/app/globals.css` with **Copy Markdown** and **Download .md** actions.
+- Added automated unit tests in `tests/reports.test.ts` covering verdicts, deduplicated recommendations, Docker unavailability, and Markdown output (44/44 tests passing).
+
 ---
 
 ### ⏳ Current Pending Milestone
 
-#### Day 9, Milestone 1 — Evidence-Based Safety Reports
-- Build `src/lib/reports/` to combine static analysis findings, summary counts, and optional execution observations into a structured, exportable safety report (clearly labeling inferred rules vs. measured execution facts).
-- Add report export/copy view in the UI.
+#### Day 11, Milestone 1 — Optional Server-Side AI Explanations
+- Build `src/lib/ai/` service that accepts only structured `SafetyReport` / finding evidence (never fabricating metrics), calls an optional LLM provider when `OPENAI_API_KEY` is configured, and degrades gracefully when unavailable.
+- Add `POST /api/explain` route and an **AI Guidance** panel in the UI clearly labeled as optional guidance.
 
 ---
 
@@ -139,6 +144,7 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 | `src/lib/db.ts` | PostgreSQL connection pool, queries, and safe health probing. |
 | `src/db/schema.sql` | Application database schema for storing migration analysis history. |
 | `src/lib/config.ts` | Type-safe runtime environment configuration and safety checks. |
+| `src/lib/reports/report-builder.ts` | Combines static findings and measured observations into structured reports and Markdown. |
 | `src/lib/execution/baseline.ts` | Sample baseline schema and seed rows for disposable PostgreSQL tests. |
 | `src/lib/execution/docker-runner.ts` | Isolated Docker PostgreSQL runner with timeouts, network isolation, and cleanup. |
 | `src/lib/presets.ts` | Curated sample SQL migration presets for one-click testing. |
@@ -149,13 +155,14 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 | `tests/config.test.ts` | Automated tests for environment variable parsing and production URL checks. |
 | `tests/api.test.ts` | Automated integration tests for `/api/health` and `/api/analyze` routes. |
 | `tests/db.test.ts` | Automated tests for database health check and offline resilience. |
+| `tests/reports.test.ts` | Automated tests for evidence-based safety reports and Markdown export. |
 
 ## Tests executed and actual results
 
-- `corepack pnpm run test`: 39/39 tests passing across 6 suites.
+- `corepack pnpm run test`: 44/44 tests passing across 7 suites.
 - `corepack pnpm run typecheck`: Passed with 0 errors (`tsc --noEmit`).
 - `corepack pnpm run build`: Production build succeeded (`/`, `/_not-found`, `/approach`, `/api/analyze`, `/api/execute`, `/api/health`).
 
 ## Next recommended action
 
-Proceed to **Day 9, Milestone 1**: Evidence-Based Safety Reports (`src/lib/reports/` combining static findings and execution observations with explicit evidence labels).
+Proceed to **Day 11, Milestone 1**: Optional Server-Side AI Explanations (`src/lib/ai/`, `POST /api/explain`, and graceful fallback when `OPENAI_API_KEY` is not set).

@@ -9,8 +9,20 @@ import {
 } from "@/lib/analysis";
 import type { ExecutionObservation } from "@/lib/execution/docker-runner";
 import { defaultPreset, migrationPresets, type MigrationPreset } from "@/lib/presets";
+import {
+  buildSafetyReport,
+  formatReportAsMarkdown,
+  type ReportVerdict,
+} from "@/lib/reports/report-builder";
 
 type SeverityFilter = "all" | FindingSeverity;
+
+const verdictLabels: Record<ReportVerdict, string> = {
+  "verified-failed": "Execution failed",
+  "high-risk": "High static risk",
+  caution: "Static warnings",
+  "static-pass": "Static check passed",
+};
 
 type SystemHealthState =
   | { status: "checking" }
@@ -33,6 +45,7 @@ export function MigrationEditor() {
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
+  const [reportCopied, setReportCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [systemHealth, setSystemHealth] = useState<SystemHealthState>({ status: "checking" });
 
@@ -82,6 +95,7 @@ export function MigrationEditor() {
     setFindings(null);
     setObservation(null);
     setSeverityFilter("all");
+    setReportCopied(false);
     setErrorMessage(null);
   }
 
@@ -91,7 +105,40 @@ export function MigrationEditor() {
     setFindings(null);
     setObservation(null);
     setSeverityFilter("all");
+    setReportCopied(false);
     setErrorMessage(null);
+  }
+
+  const safetyReport =
+    findings !== null
+      ? buildSafetyReport({
+          sql: migrationSql,
+          findings,
+          observation,
+        })
+      : null;
+
+  async function copyMarkdownReport() {
+    if (!safetyReport) return;
+    try {
+      await navigator.clipboard.writeText(formatReportAsMarkdown(safetyReport));
+      setReportCopied(true);
+      setTimeout(() => setReportCopied(false), 2_000);
+    } catch {
+      setErrorMessage("Could not copy report to clipboard in this browser.");
+    }
+  }
+
+  function downloadMarkdownReport() {
+    if (!safetyReport) return;
+    const markdown = formatReportAsMarkdown(safetyReport);
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "migrationguard-report.md";
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   async function runAnalysis() {
@@ -469,6 +516,38 @@ export function MigrationEditor() {
               </div>
             )}
           </div>
+
+          {safetyReport && (
+            <div className="report-section" aria-labelledby="safety-report-title">
+              <div className="report-header">
+                <div>
+                  <p className="eyebrow">Safety report</p>
+                  <h3 id="safety-report-title" className="observation-title">
+                    {verdictLabels[safetyReport.overallVerdict]}
+                  </h3>
+                </div>
+              </div>
+              <p className="observation-note">
+                Export an evidence-based Markdown summary for pull requests (keeps inferred rules separate from measured facts).
+              </p>
+              <div className="report-actions">
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={copyMarkdownReport}
+                >
+                  {reportCopied ? "Copied!" : "Copy Markdown"}
+                </button>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={downloadMarkdownReport}
+                >
+                  Download .md
+                </button>
+              </div>
+            </div>
+          )}
         </aside>
       </div>
     </section>

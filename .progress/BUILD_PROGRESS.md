@@ -98,13 +98,20 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 - Added an exportable **Safety Report** section in `src/components/migration-editor.tsx` and `src/app/globals.css` with **Copy Markdown** and **Download .md** actions.
 - Added automated unit tests in `tests/reports.test.ts` covering verdicts, deduplicated recommendations, Docker unavailability, and Markdown output (44/44 tests passing).
 
+#### Day 11, Milestone 1 — Optional Server-Side AI Explanations
+- Created `src/lib/ai/explainer.ts` with `buildExplanationPrompt()` and `generateAiGuidance()`, grounding prompts strictly in submitted SQL, static findings, and measured execution observations.
+- Added graceful fallback when `OPENAI_API_KEY` is unset (`status: "unconfigured"`) or when the provider returns HTTP errors/malformed JSON (`status: "error"`).
+- Created `POST /api/explain` (`src/app/api/explain/route.ts`) with JSON validation and payload size protection (`413`).
+- Added an **AI Guidance (optional)** panel in `src/components/migration-editor.tsx` and `src/app/globals.css` with **Explain with AI** button and advisory disclaimer.
+- Added automated unit & route tests in `tests/ai.test.ts` (49/49 tests passing).
+
 ---
 
 ### ⏳ Current Pending Milestone
 
-#### Day 11, Milestone 1 — Optional Server-Side AI Explanations
-- Build `src/lib/ai/` service that accepts only structured `SafetyReport` / finding evidence (never fabricating metrics), calls an optional LLM provider when `OPENAI_API_KEY` is configured, and degrades gracefully when unavailable.
-- Add `POST /api/explain` route and an **AI Guidance** panel in the UI clearly labeled as optional guidance.
+#### Day 13–14, Milestone 1 — Quality, Security & Edge-Case Hardening
+- Add security and edge-case tests (SQL injection/command-injection boundaries, malformed inputs, large payloads, and empty/comment-only migrations).
+- Audit README.md, `docs/ARCHITECTURE.md`, and `.env.example` to ensure all implemented features, routes, and test instructions are documented accurately.
 
 ---
 
@@ -144,6 +151,7 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 | `src/lib/db.ts` | PostgreSQL connection pool, queries, and safe health probing. |
 | `src/db/schema.sql` | Application database schema for storing migration analysis history. |
 | `src/lib/config.ts` | Type-safe runtime environment configuration and safety checks. |
+| `src/lib/ai/explainer.ts` | Optional server-side AI guidance grounded in static and measured evidence. |
 | `src/lib/reports/report-builder.ts` | Combines static findings and measured observations into structured reports and Markdown. |
 | `src/lib/execution/baseline.ts` | Sample baseline schema and seed rows for disposable PostgreSQL tests. |
 | `src/lib/execution/docker-runner.ts` | Isolated Docker PostgreSQL runner with timeouts, network isolation, and cleanup. |
@@ -156,13 +164,14 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 | `tests/api.test.ts` | Automated integration tests for `/api/health` and `/api/analyze` routes. |
 | `tests/db.test.ts` | Automated tests for database health check and offline resilience. |
 | `tests/reports.test.ts` | Automated tests for evidence-based safety reports and Markdown export. |
+| `tests/ai.test.ts` | Automated tests for AI prompt grounding, fallback handling, and `/api/explain`. |
 
 ## Tests executed and actual results
 
-- `corepack pnpm run test`: 44/44 tests passing across 7 suites.
+- `corepack pnpm run test`: 49/49 tests passing across 8 suites.
 - `corepack pnpm run typecheck`: Passed with 0 errors (`tsc --noEmit`).
-- `corepack pnpm run build`: Production build succeeded (`/`, `/_not-found`, `/approach`, `/api/analyze`, `/api/execute`, `/api/health`).
+- `corepack pnpm run build`: Production build succeeded (`/`, `/_not-found`, `/approach`, `/api/analyze`, `/api/execute`, `/api/explain`, `/api/health`).
 
 ## Next recommended action
 
-Proceed to **Day 11, Milestone 1**: Optional Server-Side AI Explanations (`src/lib/ai/`, `POST /api/explain`, and graceful fallback when `OPENAI_API_KEY` is not set).
+Proceed to **Day 13–14, Milestone 1**: Quality, Security & Documentation Audit.

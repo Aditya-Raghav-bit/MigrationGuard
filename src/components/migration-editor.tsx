@@ -7,6 +7,7 @@ import {
   type MigrationFinding,
   type RiskCategory,
 } from "@/lib/analysis";
+import type { AiGuidanceResult } from "@/lib/ai/explainer";
 import type { ExecutionObservation } from "@/lib/execution/docker-runner";
 import { defaultPreset, migrationPresets, type MigrationPreset } from "@/lib/presets";
 import {
@@ -45,6 +46,8 @@ export function MigrationEditor() {
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
+  const [isExplaining, setIsExplaining] = useState(false);
+  const [aiGuidance, setAiGuidance] = useState<AiGuidanceResult | null>(null);
   const [reportCopied, setReportCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [systemHealth, setSystemHealth] = useState<SystemHealthState>({ status: "checking" });
@@ -81,7 +84,7 @@ export function MigrationEditor() {
 
   const remainingCharacters = maximumMigrationLength - migrationSql.length;
   const isMigrationEmpty = migrationSql.trim().length === 0;
-  const isBusy = isAnalyzing || isExecuting;
+  const isBusy = isAnalyzing || isExecuting || isExplaining;
   const summary = findings ? summarizeFindings(findings) : null;
   const visibleFindings = findings
     ? severityFilter === "all"
@@ -94,6 +97,7 @@ export function MigrationEditor() {
     setActivePresetId(null);
     setFindings(null);
     setObservation(null);
+    setAiGuidance(null);
     setSeverityFilter("all");
     setReportCopied(false);
     setErrorMessage(null);
@@ -104,9 +108,49 @@ export function MigrationEditor() {
     setActivePresetId(preset.id);
     setFindings(null);
     setObservation(null);
+    setAiGuidance(null);
     setSeverityFilter("all");
     setReportCopied(false);
     setErrorMessage(null);
+  }
+
+  async function requestAiGuidance() {
+    if (isMigrationEmpty || isBusy) {
+      return;
+    }
+
+    setIsExplaining(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch("/api/explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sql: migrationSql,
+          findings: findings ?? [],
+          observation,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        error?: string;
+        guidance?: AiGuidanceResult;
+      };
+
+      if (!response.ok) {
+        setErrorMessage(data.error || `AI explanation failed (${response.status})`);
+        return;
+      }
+
+      if (data.guidance) {
+        setAiGuidance(data.guidance);
+      }
+    } catch {
+      setErrorMessage("Network error: Could not reach the AI explanation endpoint.");
+    } finally {
+      setIsExplaining(false);
+    }
   }
 
   const safetyReport =
@@ -548,6 +592,68 @@ export function MigrationEditor() {
               </div>
             </div>
           )}
+
+          <div className="ai-section" aria-labelledby="ai-guidance-title">
+            <p className="eyebrow">AI guidance (optional)</p>
+            <h3 id="ai-guidance-title" className="observation-title">
+              {isExplaining
+                ? "Generating guidance..."
+                : aiGuidance === null
+                  ? "Not requested yet"
+                  : aiGuidance.status === "available"
+                    ? "Contextual explanation"
+                    : aiGuidance.status === "unconfigured"
+                      ? "AI provider not configured"
+                      : "AI request failed"}
+            </h3>
+
+            {aiGuidance === null && !isExplaining && (
+              <p className="observation-note">
+                Request an optional explanation grounded strictly in the static rules and measured observations above.
+              </p>
+            )}
+
+            {aiGuidance && !isExplaining && (
+              <div className={`observation-card ai-card-${aiGuidance.status}`}>
+                <p className="ai-summary">{aiGuidance.summary}</p>
+
+                {aiGuidance.notes.length > 0 && (
+                  <ul className="ai-notes">
+                    {aiGuidance.notes.map((note, idx) => (
+                      <li key={idx}>{note}</li>
+                    ))}
+                  </ul>
+                )}
+
+                {aiGuidance.saferAlternativeSql && (
+                  <pre className="ai-sql-alternative">
+                    <code>{aiGuidance.saferAlternativeSql}</code>
+                  </pre>
+                )}
+
+                {aiGuidance.error && (
+                  <p className="observation-error">
+                    <code>{aiGuidance.error}</code>
+                  </p>
+                )}
+
+                <p className="observation-disclaimer">
+                  AI output is advisory guidance only and never overrides deterministic analysis or real test results.
+                </p>
+              </div>
+            )}
+
+            <div className="report-actions">
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={requestAiGuidance}
+                disabled={isMigrationEmpty || isBusy}
+              >
+                {isExplaining ? "Generating guidance..." : "Explain with AI"}
+              </button>
+            </div>
+          </div>
         </aside>
       </div>
     </section>

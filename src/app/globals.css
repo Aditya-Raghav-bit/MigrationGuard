@@ -624,6 +624,50 @@ h1 {
   margin-top: 0.85rem;
 }
 
+.ai-section {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line-strong);
+}
+
+.ai-card-available {
+  border-left-color: var(--accent);
+}
+
+.ai-card-unconfigured {
+  border-left-color: var(--line-strong);
+}
+
+.ai-card-error {
+  border-left-color: #b42318;
+}
+
+.ai-summary {
+  margin: 0 0 0.6rem;
+  color: var(--ink);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.ai-notes {
+  margin: 0 0 0.6rem;
+  padding-left: 1.15rem;
+  color: var(--muted-ink);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.ai-sql-alternative {
+  margin: 0 0 0.6rem;
+  padding: 0.65rem 0.75rem;
+  overflow-x: auto;
+  background: var(--code);
+  color: var(--code-ink);
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
 @media (max-width: 760px) {
   .editor-heading,
   .editor-grid {

@@ -6,8 +6,8 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 
 ## Current development status
 
-- **Current focus**: Day 6–8 Isolated PostgreSQL Testing (Docker Sandbox).
-- **Active development day**: Day 6 of 16 — PostgreSQL Testing Phase.
+- **Current focus**: Day 15–16 Finalization & Cleanup.
+- **Active development day**: Day 14 of 16 — Quality & Security Hardening Complete.
 
 ---
 
@@ -105,13 +105,17 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 - Added an **AI Guidance (optional)** panel in `src/components/migration-editor.tsx` and `src/app/globals.css` with **Explain with AI** button and advisory disclaimer.
 - Added automated unit & route tests in `tests/ai.test.ts` (49/49 tests passing).
 
+#### Day 13–14, Milestone 1 — Quality, Security & Documentation Audit
+- Added `tests/security.test.ts` verifying command-injection prevention (SQL passed strictly via `stdin`, never CLI args), 50 KB+ valid payload handling, empty input rejection on `/api/execute`, and `isLikelyProductionUrl` edge cases (53/53 tests passing).
+- Updated `README.md` with complete, honest documentation covering features, stack, architecture diagram, environment variables, setup, verification commands, and current limitations.
+
 ---
 
 ### ⏳ Current Pending Milestone
 
-#### Day 13–14, Milestone 1 — Quality, Security & Edge-Case Hardening
-- Add security and edge-case tests (SQL injection/command-injection boundaries, malformed inputs, large payloads, and empty/comment-only migrations).
-- Audit README.md, `docs/ARCHITECTURE.md`, and `.env.example` to ensure all implemented features, routes, and test instructions are documented accurately.
+#### Day 15–16, Final Milestone — Final Verification & Temporary Progress Cleanup
+- Run full end-to-end verification (`test`, `lint`, `typecheck`, `build`).
+- Perform final Day 16 cleanup: ensure all essential documentation is in permanent files, delete `.progress/BUILD_PROGRESS.md` and the empty `.progress/` directory, and verify `AGENTS.md` and all source files remain intact.
 
 ---
 
@@ -165,13 +169,15 @@ Build an understandable, portfolio-quality developer tool that analyzes PostgreS
 | `tests/db.test.ts` | Automated tests for database health check and offline resilience. |
 | `tests/reports.test.ts` | Automated tests for evidence-based safety reports and Markdown export. |
 | `tests/ai.test.ts` | Automated tests for AI prompt grounding, fallback handling, and `/api/explain`. |
+| `tests/security.test.ts` | Automated tests for CLI argument isolation, payload boundaries, and edge cases. |
 
 ## Tests executed and actual results
 
-- `corepack pnpm run test`: 49/49 tests passing across 8 suites.
+- `corepack pnpm run test`: 53/53 tests passing across 9 suites.
 - `corepack pnpm run typecheck`: Passed with 0 errors (`tsc --noEmit`).
+- `corepack pnpm run lint`: Passed with 0 errors.
 - `corepack pnpm run build`: Production build succeeded (`/`, `/_not-found`, `/approach`, `/api/analyze`, `/api/execute`, `/api/explain`, `/api/health`).
 
 ## Next recommended action
 
-Proceed to **Day 13–14, Milestone 1**: Quality, Security & Documentation Audit.
+Proceed to **Day 15–16, Final Milestone**: Final verification and Day 16 temporary progress cleanup (`.progress/BUILD_PROGRESS.md`).
